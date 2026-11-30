@@ -1,14 +1,23 @@
-<?xml version="1.0" encoding="utf-8" standalone="yes"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>VirtualBox on neutrino</title><link>https://neutrino843.github.io/tags/virtualbox/</link><description>Recent content in VirtualBox on neutrino</description><generator>Hugo -- gohugo.io</generator><language>zh-cn</language><lastBuildDate>Tue, 15 Sep 2026 00:00:00 +0000</lastBuildDate><atom:link href="https://neutrino843.github.io/tags/virtualbox/index.xml" rel="self" type="application/rss+xml"/><item><title>eNSP「错误代码 40」问题全解析：从入门排查到疑难根治</title><link>https://neutrino843.github.io/post/ensp-error-code-40/</link><pubDate>Tue, 15 Sep 2026 00:00:00 +0000</pubDate><guid>https://neutrino843.github.io/post/ensp-error-code-40/</guid><description>&lt;h2 id="一开篇引言"&gt;一、开篇引言
+<?xml version="1.0" encoding="utf-8" standalone="yes"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>VirtualBox on neutrino</title><link>https://neutrino843.github.io/tags/virtualbox/</link><description>Recent content in VirtualBox on neutrino</description><generator>Hugo -- gohugo.io</generator><language>zh-cn</language><lastBuildDate>Mon, 30 Nov 2026 00:00:00 +0000</lastBuildDate><atom:link href="https://neutrino843.github.io/tags/virtualbox/index.xml" rel="self" type="application/rss+xml"/><item><title>eNSP「错误代码 40」问题全解析：从入门排查到疑难根治</title><link>https://neutrino843.github.io/post/ensp-error-code-40/</link><pubDate>Tue, 15 Sep 2026 00:00:00 +0000</pubDate><guid>https://neutrino843.github.io/post/ensp-error-code-40/</guid><description>&lt;h2 id="一开篇引言"&gt;一、开篇引言
 &lt;/h2&gt;&lt;p&gt;eNSP（Enterprise Network Simulation Platform，华为企业网络仿真平台）是学习华为路由交换、备考 HCIA/HCIP 的必备工具。它能在电脑上&amp;quot;虚拟&amp;quot;出一台台路由器、交换机，让你不用花几千块买真机就能敲命令、组拓扑、做实验。&lt;/p&gt;
 &lt;p&gt;但很多人在双击设备图标、准备启动路由器的那一刻，会突然弹出一个让人崩溃的窗口：&lt;/p&gt;
 &lt;p&gt;&lt;strong&gt;错误代码：40　启动设备失败&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;&lt;picture&gt;
+ &lt;source srcset="https://neutrino843.github.io/post/ensp-error-code-40/error-code-40_hu_9996bd3cfce4a090.webp 480w, https://neutrino843.github.io/post/ensp-error-code-40/error-code-40_hu_6a670548b374823e.webp 608w" type="image/webp" sizes="(max-width: 767px) calc(100vw - 30px), (max-width: 1023px) 700px, (max-width: 1279px) 950px, 1232px"&gt;
+ &lt;source srcset="https://neutrino843.github.io/post/ensp-error-code-40/error-code-40_hu_c6a39777f9ece321.png 480w, https://neutrino843.github.io/post/ensp-error-code-40/error-code-40_hu_6e7fb44de4c3afe6.png 608w" type="image/png" sizes="(max-width: 767px) calc(100vw - 30px), (max-width: 1023px) 700px, (max-width: 1279px) 950px, 1232px"&gt;
+ &lt;img
+ src="https://neutrino843.github.io/post/ensp-error-code-40/error-code-40_hu_6e7fb44de4c3afe6.png"
+ width="608"
+ height="291" alt="eNSP 启动设备失败，错误代码 40" class="gallery-image" loading="lazy" sizes="(max-width: 767px) calc(100vw - 30px), (max-width: 1023px) 700px, (max-width: 1279px) 950px, 1232px" data-flex-basis="501px" data-flex-grow="208"&gt;
+ &lt;/picture&gt;&lt;/p&gt;
 
  &lt;blockquote&gt;
  &lt;br /&gt;
 
  &lt;/blockquote&gt;
 &lt;p&gt;拓扑画好了、命令背熟了，设备却起不来，实验直接卡死。这个错误在 Windows 10/11 上是 eNSP 的&amp;quot;高发故障&amp;quot;之一，尤其多见于新电脑、装过其他虚拟化软件、或系统更新之后。&lt;/p&gt;
-&lt;p&gt;这篇博客从零基础讲起，先帮你认识问题，再给你一套&amp;quot;由浅入深&amp;quot;的排查路线。这里还有一个真实疑难案例——那种网上教程全试遍都解决不了的场景，本文会完整还原它的排查与根治全过程。（折磨了我好几天！！！我恨它）&lt;/p&gt;
+&lt;p&gt;这篇博客适合零基础用户，先帮你认识问题，再给你一套&amp;quot;由浅入深&amp;quot;的排查路线。后面还有两个真实疑难案例——一种是最新的&amp;quot;系统更新后突然报 40&amp;quot;（VBS 抢走虚拟化），另一种是网上教程全试遍都没用的&amp;quot;多层叠加&amp;quot;故障，本文会完整还原它们的排查与根治全过程。（折磨了我好几天！！！我恨它
+&lt;strong&gt;这里可以选择用这篇文章喂给大肥鱼之类的agent进行直接的排查修复&lt;/strong&gt;）&lt;/p&gt;
 &lt;br /&gt;
 &lt;hr&gt;
 &lt;h2 id="二错误代码-40-基础认知"&gt;二、错误代码 40 基础认知
@@ -29,12 +38,13 @@
 &lt;li&gt;&lt;strong&gt;端口被占用&lt;/strong&gt; —— 有人占了 eNSP 要用的通道&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;被杀毒软件/防火墙拦了&lt;/strong&gt; —— 安全软件把 VirtualBox 当病毒&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;软件装坏了&lt;/strong&gt; —— eNSP 或 VirtualBox 文件损坏、版本不匹配&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;系统虚拟化被占用&lt;/strong&gt; —— Hyper-V、WSL2 等抢走了虚拟机的&amp;quot;硬件加速&amp;quot;（进阶场景）&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;系统虚拟化被占用&lt;/strong&gt; —— Hyper-V / VBS 等抢走了虚拟机的&amp;quot;硬件加速&amp;quot;（进阶场景，见第四部分）&lt;/li&gt;
 &lt;/ul&gt;
 &lt;p&gt;记住这句话：&lt;em&gt;&lt;strong&gt;错误代码 40 = 虚拟机没开起来 = 去查 VirtualBox 为什么开不了机。&lt;/strong&gt;&lt;/em&gt; &lt;em&gt;后面所有排查都围绕它展开。&lt;/em&gt;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;别看到 40 就重装。&lt;/strong&gt; 错误代码本身没有任何细节，真正的答案在 VirtualBox 的虚拟机日志里（第四部分会讲怎么找）。先去翻日志，再动手修，能省掉至少一半的瞎折腾。&lt;/p&gt;
 &lt;hr&gt;
 &lt;h2 id="三经典通用解决方案按顺序排查覆盖-90-场景"&gt;三、经典通用解决方案（按顺序排查，覆盖 90% 场景）
-&lt;/h2&gt;&lt;p&gt;建议严格从场景 1 到场景 5 依次尝试，每试一个就回 eNSP 验证一次，解决就停，别贪多。每一步做完都要&amp;quot;验证&amp;quot;，不要图快一次性全改。&lt;/p&gt;
+&lt;/h2&gt;&lt;p&gt;建议严格从场景 1 到场景 5 依次尝试，每试一个就回 eNSP 验证一次，解决就停，别贪多。每一步做完都要验证，不要图快一次性全改。&lt;/p&gt;
 &lt;h3 id="场景-1virtualbox-虚拟机网络配置异常"&gt;场景 1：VirtualBox 虚拟机网络配置异常
 &lt;/h3&gt;&lt;p&gt;&lt;strong&gt;适用场景&lt;/strong&gt;：eNSP 能打开、能画拓扑，但一点启动就报错 40；或者之前能用、某天突然不能用。&lt;/p&gt;
 &lt;p&gt;&lt;strong&gt;第一步：找到并检查&amp;quot;虚拟网卡&amp;quot;&lt;/strong&gt;&lt;/p&gt;
@@ -113,7 +123,7 @@
 &lt;/ol&gt;
 &lt;p&gt;&lt;strong&gt;验证方法&lt;/strong&gt;&lt;/p&gt;
 &lt;p&gt;服务启动后，回 eNSP 启动设备测试。&lt;/p&gt;
-&lt;p&gt;&lt;strong&gt;还不行？&lt;/strong&gt; 进入场景 3。&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;还不行&lt;/strong&gt; 进入场景 3。&lt;/p&gt;
 &lt;h3 id="场景-3端口占用冲突"&gt;场景 3：端口占用冲突
 &lt;/h3&gt;&lt;p&gt;&lt;strong&gt;适用场景&lt;/strong&gt;：eNSP 提示连接失败、或设备启动一半就卡住；之前装过别的网络模拟软件（如 GNS3、Packet Tracer）。&lt;/p&gt;
 &lt;p&gt;eNSP 要和 VirtualBox 通信，需要用特定端口。如果被别的程序占了，就会&amp;quot;信号串线&amp;quot;。&lt;/p&gt;
@@ -198,18 +208,148 @@
 &lt;li&gt;每个安装包都 &lt;strong&gt;右键 → 以管理员身份运行&lt;/strong&gt;。&lt;/li&gt;
 &lt;li&gt;全部装完后重启电脑再打开 eNSP。&lt;/li&gt;
 &lt;/ol&gt;
+&lt;p&gt;&lt;strong&gt;还不行？&lt;/strong&gt; 说明问题不在 eNSP，而在系统层。进入第四部分。&lt;/p&gt;
 &lt;hr&gt;
-&lt;h2 id="四特殊场景疑难案例网上教程全试遍也没用"&gt;四、特殊场景疑难案例：网上教程全试遍也没用
+&lt;h2 id="四疑难一系统更新后突然报-40--vbs-抢走了虚拟化"&gt;四、疑难一：系统更新后突然报 40 —— VBS 抢走了虚拟化
+&lt;/h2&gt;&lt;p&gt;这是 2026 年 11 月我碰到的真实故障。它的典型特征是：&lt;strong&gt;前一天还能用，系统更新完第二天就报 40，而你没有装任何新软件。&lt;/strong&gt;&lt;/p&gt;
+&lt;h3 id="41-现象"&gt;4.1 现象
+&lt;/h3&gt;&lt;ul&gt;
+&lt;li&gt;环境：Windows 11 家庭中文版 25H2（Build 26200.9974）· eNSP 1.3.00.200T + VirtualBox 5.2.44&lt;/li&gt;
+&lt;li&gt;拓扑可以正常绘制，启动 AR1220 时弹出「启动设备失败　错误代码：40」&lt;/li&gt;
+&lt;li&gt;换 AR2220、AR2240 同样失败&lt;/li&gt;
+&lt;li&gt;同一台机器、同样的镜像，10 月下旬还能正常使用&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;先做排除：eNSP 没装坏、设备镜像没损坏、版本也没错配（1.3.00.200T 配套的就是 5.2.x 的 VirtualBox）。变量只剩&amp;quot;系统&amp;quot;这一项。&lt;/p&gt;
+&lt;h3 id="42-第一步去看-virtualbox-的虚拟机日志"&gt;4.2 第一步：去看 VirtualBox 的虚拟机日志
+&lt;/h3&gt;&lt;p&gt;错误代码 40 本身没有过多的定位价值（尤其是你照着帮助手册进行一系列排查后发现仍未解决），真正的报错在日志里：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-fallback" data-lang="fallback"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;%LOCALAPPDATA%\eNSP\VBoxServer\devices\&amp;lt;GUID&amp;gt;\AR_Clone_*\Logs\VBox.log
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;说明：eNSP 会为每个设备克隆一台虚拟机，&lt;code&gt;devices&lt;/code&gt; 目录下每个 GUID 对应一台设备，进到 &lt;code&gt;AR_Clone_*&lt;/code&gt; 里的 &lt;code&gt;Logs&lt;/code&gt; 文件夹，打开最近修改的 &lt;code&gt;VBox.log&lt;/code&gt;，搜 &lt;code&gt;HMR3Init&lt;/code&gt; 或 &lt;code&gt;VMSetError&lt;/code&gt;。&lt;/p&gt;
+&lt;p&gt;日志里躺着三行关键内容：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;span class="lnt"&gt;2
+&lt;/span&gt;&lt;span class="lnt"&gt;3
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-fallback" data-lang="fallback"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;HM: HMR3Init: Falling back to raw-mode: VT-x is not available
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;VMSetError: Raw-mode is unavailable courtesy of Hyper-V.
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;Power up failed (vrc=VERR_SUPDRV_NO_RAW_MODE_HYPER_V_ROOT)
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;逐行翻译：&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;code&gt;VT-x is not available&lt;/code&gt; —— 硬件虚拟化指令 VT-x 用不了；&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;Falling back to raw-mode&lt;/code&gt; —— 于是退回低效的 raw-mode 兼容模式；&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;Raw-mode is unavailable courtesy of Hyper-V&lt;/code&gt; —— 连 raw-mode 也被 Hyper-V 拒绝了。&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;结论：&lt;strong&gt;虚拟机从头到尾就没开机成功&lt;/strong&gt;，eNSP 只能把失败笼统地报成&amp;quot;错误代码 40&amp;quot;。&lt;/p&gt;
+&lt;p&gt;系统侧再印证一次：注册表 &lt;code&gt;EnableVirtualizationBasedSecurity&lt;/code&gt; 为 &lt;code&gt;1&lt;/code&gt;，服务列表里 &lt;code&gt;HvHost&lt;/code&gt;、&lt;code&gt;hvservice&lt;/code&gt; 都在运行。&lt;/p&gt;
+&lt;h3 id="43-根因vbs-开着不代表内存完整性开着"&gt;4.3 根因：VBS 开着，不代表&amp;quot;内存完整性&amp;quot;开着
+&lt;/h3&gt;&lt;p&gt;这是最容易误判的一层。很多人看到&amp;quot;内存完整性已关闭&amp;quot;，就以为 VBS 没开——&lt;strong&gt;这两者根本不是一回事。&lt;/strong&gt;&lt;/p&gt;
+&lt;table&gt;
+ &lt;thead&gt;
+ &lt;tr&gt;
+ &lt;th&gt;概念&lt;/th&gt;
+ &lt;th&gt;说明&lt;/th&gt;
+ &lt;/tr&gt;
+ &lt;/thead&gt;
+ &lt;tbody&gt;
+ &lt;tr&gt;
+ &lt;td&gt;VBS（基于虚拟化的安全性）&lt;/td&gt;
+ &lt;td&gt;用 Windows 自带 hypervisor 划出受保护内存区；只要开着，hypervisor 就常驻并独占 VT-x&lt;/td&gt;
+ &lt;/tr&gt;
+ &lt;tr&gt;
+ &lt;td&gt;HVCI（内存完整性）&lt;/td&gt;
+ &lt;td&gt;只是 VBS 下的一个子服务，关掉它并不关闭 VBS 本体&lt;/td&gt;
+ &lt;/tr&gt;
+ &lt;tr&gt;
+ &lt;td&gt;Hyper-V 功能&lt;/td&gt;
+ &lt;td&gt;本机并未安装，和这次故障无关&lt;/td&gt;
+ &lt;/tr&gt;
+ &lt;/tbody&gt;
+&lt;/table&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;VirtualBox 5.2.x 不支持 WHPX&lt;/strong&gt;，无法与任何运行中的 hypervisor 共存。所以只要 VBS 在跑，5.2.x 就一定开不了虚拟机。
+新例子：&lt;/li&gt;
+&lt;li&gt;后续有人反映他的 VBS 是在 &lt;strong&gt;11 月 21 日那次 Windows 更新之后被默认启用&lt;/strong&gt;的，这正好解释了&amp;quot;系统更新后突然报 40&amp;quot;。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;还有一个极容易踩的坑：&lt;strong&gt;任务管理器 → 性能 → CPU 里显示「虚拟化：已启用」，并不代表 VirtualBox 就能用。&lt;/strong&gt; 那一项只说明 CPU 和固件支持 VT-x；VT-x 是否已被 hypervisor 抢占，是另一层状态，必须看日志才能确认。&lt;/p&gt;
+&lt;h3 id="44-解决两条命令--整机重启"&gt;4.4 解决：两条命令 + 整机重启
+&lt;/h3&gt;&lt;p&gt;以管理员身份打开 PowerShell（开始菜单搜 PowerShell，右键&amp;quot;以管理员身份运行&amp;quot;），依次执行：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;span class="lnt"&gt;2
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-powershell" data-lang="powershell"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="n"&gt;bcdedit&lt;/span&gt; &lt;span class="p"&gt;/&lt;/span&gt;&lt;span class="nb"&gt;set &lt;/span&gt;&lt;span class="n"&gt;hypervisorlaunchtype&lt;/span&gt; &lt;span class="n"&gt;off&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="n"&gt;reg&lt;/span&gt; &lt;span class="n"&gt;add&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard&amp;#34;&lt;/span&gt; &lt;span class="p"&gt;/&lt;/span&gt;&lt;span class="n"&gt;v&lt;/span&gt; &lt;span class="n"&gt;EnableVirtualizationBasedSecurity&lt;/span&gt; &lt;span class="p"&gt;/&lt;/span&gt;&lt;span class="n"&gt;t&lt;/span&gt; &lt;span class="n"&gt;REG_DWORD&lt;/span&gt; &lt;span class="p"&gt;/&lt;/span&gt;&lt;span class="n"&gt;d&lt;/span&gt; &lt;span class="mf"&gt;0&lt;/span&gt; &lt;span class="p"&gt;/&lt;/span&gt;&lt;span class="n"&gt;f&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;两条命令各管一件事：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;第一条关掉引导阶段的 hypervisor 启动项，让 Windows 不再把 VT-x 交给 hypervisor；&lt;/li&gt;
+&lt;li&gt;第二条直接把 VBS 开关置 0，避免它被&amp;quot;内存完整性&amp;quot;等策略重新拉起。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;然后&lt;strong&gt;重启电脑&lt;/strong&gt;。注意是整机重启，不是重启 eNSP——这两条改的都是引导阶段加载的内核组件，不重启等于没做。&lt;/p&gt;
+&lt;h3 id="45-验证三个地方都要对"&gt;4.5 验证：三个地方都要对
+&lt;/h3&gt;&lt;ol&gt;
+&lt;li&gt;&lt;code&gt;Win + R&lt;/code&gt; 输入 &lt;code&gt;msinfo32&lt;/code&gt;，拉到最底部，「基于虚拟化的安全性」应显示 &lt;strong&gt;未启用&lt;/strong&gt;；&lt;/li&gt;
+&lt;li&gt;任务管理器 → 性能 → CPU，「虚拟化」仍应为 &lt;strong&gt;已启用&lt;/strong&gt;（说明 VT-x 硬件本身没问题，只是交还给了 VirtualBox）；&lt;/li&gt;
+&lt;li&gt;打开 eNSP 启动 AR1220，能正常进入命令行。&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;再去翻一次 &lt;code&gt;VBox.log&lt;/code&gt;，开头那行会变成：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-fallback" data-lang="fallback"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;HM: HMR3Init: VT-x w/ nested paging and unrestricted guest execution hw support
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;出现这一行，说明硬件虚拟化已经真正交还给 VirtualBox。&lt;/p&gt;
+&lt;h3 id="46-复发与恢复"&gt;4.6 复发与恢复
+&lt;/h3&gt;&lt;p&gt;以下操作会让问题重演：Windows 大版本更新、安装 Docker Desktop 或 WSL2、开启 Windows 沙盒、打开安卓模拟器的「Hyper-V 兼容模式」、手动开启内存完整性。&lt;/p&gt;
+&lt;p&gt;自查口诀：&lt;strong&gt;报 40 → 用 &lt;code&gt;msinfo32&lt;/code&gt; 看「基于虚拟化的安全性」→ 若显示「正在运行」，就重复 4.4 节两条命令 + 重启。&lt;/strong&gt; 问题出在系统层，和 eNSP 装没装好无关，不用反复折腾软件。&lt;/p&gt;
+&lt;p&gt;如果以后课程或软件需要 Docker / WSL2，把开关恢复即可，完全可逆：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;span class="lnt"&gt;2
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-powershell" data-lang="powershell"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="n"&gt;bcdedit&lt;/span&gt; &lt;span class="p"&gt;/&lt;/span&gt;&lt;span class="nb"&gt;set &lt;/span&gt;&lt;span class="n"&gt;hypervisorlaunchtype&lt;/span&gt; &lt;span class="n"&gt;auto&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="n"&gt;reg&lt;/span&gt; &lt;span class="n"&gt;add&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard&amp;#34;&lt;/span&gt; &lt;span class="p"&gt;/&lt;/span&gt;&lt;span class="n"&gt;v&lt;/span&gt; &lt;span class="n"&gt;EnableVirtualizationBasedSecurity&lt;/span&gt; &lt;span class="p"&gt;/&lt;/span&gt;&lt;span class="n"&gt;t&lt;/span&gt; &lt;span class="n"&gt;REG_DWORD&lt;/span&gt; &lt;span class="p"&gt;/&lt;/span&gt;&lt;span class="n"&gt;d&lt;/span&gt; &lt;span class="mf"&gt;1&lt;/span&gt; &lt;span class="p"&gt;/&lt;/span&gt;&lt;span class="n"&gt;f&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;重启后 VBS 恢复，但 eNSP 会重新报 40——两者不能同时使用，按课程需要切换即可。&lt;/p&gt;
+&lt;h3 id="47-这一节的排查逻辑小结"&gt;4.7 这一节的排查逻辑小结
+&lt;/h3&gt;&lt;ul&gt;
+&lt;li&gt;报错先看日志，用错误码说话：&lt;code&gt;VERR_SUPDRV_NO_RAW_MODE_HYPER_V_ROOT&lt;/code&gt; 直接指向&amp;quot;hypervisor 占用&amp;quot;；&lt;/li&gt;
+&lt;li&gt;「虚拟化：已启用」≠「VirtualBox 能用」，别被任务管理器误导；&lt;/li&gt;
+&lt;li&gt;VBS 和内存完整性是两个开关，只关后者无效；&lt;/li&gt;
+&lt;li&gt;系统层的问题，重装 eNSP 一百次也没用。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;hr&gt;
+&lt;h2 id="五疑难二多层问题叠加驱动签名冲突--hyper-v--幽灵网卡"&gt;五、疑难二：多层问题叠加（驱动签名冲突 + Hyper-V + 幽灵网卡）
 &lt;/h2&gt;&lt;p&gt;如果你把上面 5 个场景全走完，设备还是报 40，那恭喜你，你遇到的可能和我一样，是&lt;strong&gt;&amp;ldquo;叠 buff&amp;quot;型疑难杂症&lt;/strong&gt;。&lt;/p&gt;
-&lt;h3 id="41-这个案例为什么特殊"&gt;4.1 这个案例为什么特殊？
+&lt;h3 id="51-这个案例为什么特殊"&gt;5.1 这个案例为什么特殊？
 &lt;/h3&gt;&lt;p&gt;我试完所有场景后，发现我的电脑遇到的问题不是单一原因，而是&lt;strong&gt;三层问题叠加&lt;/strong&gt;：&lt;/p&gt;
 &lt;ol&gt;
-&lt;li&gt;残留了新版 VirtualBox 的驱动，和 eNSP 自带的旧版 VirtualBox 冲突；（这是我先前使用过新版 VirtualBox后卸载不干净造成的）&lt;/li&gt;
-&lt;li&gt;系统开了 Hyper-V（很多人装 WSL2 或 Docker 时开启的），抢走了虚拟机的硬件加速；&lt;/li&gt;
+&lt;li&gt;残留了新版 VirtualBox 的驱动，和 eNSP 自带的旧版 VirtualBox 冲突（这是我先前使用过新版 VirtualBox后卸载不干净造成的）；&lt;/li&gt;
+&lt;li&gt;系统开了 Hyper-V（装 WSL2 或 Docker 时开启），抢走了虚拟机的硬件加速；&lt;/li&gt;
 &lt;li&gt;系统里有多块 Host-Only 虚拟网卡，eNSP 引用的是其中一块&amp;quot;已损坏的幽灵网卡&amp;rdquo;。&lt;/li&gt;
 &lt;/ol&gt;
 &lt;p&gt;它和通用场景的核心差异在于：通用教程默认&amp;quot;网卡缺了就建、服务停了就开&amp;quot;，但不会告诉你&amp;quot;系统里可能藏着两个版本的驱动在打架&amp;quot;，也不会告诉你要去看 VirtualBox 的硬化日志来定位签名冲突。这就是为什么常规方案全部失效。&lt;/p&gt;
-&lt;h3 id="42-我是怎么一步步定位到根因的"&gt;4.2 我是怎么一步步定位到根因的
+&lt;h3 id="52-我是怎么一步步定位到根因的"&gt;5.2 我是怎么一步步定位到根因的
 &lt;/h3&gt;&lt;p&gt;下面还原完整排查路径，重点是&amp;quot;怎么想的&amp;quot;，而不只是&amp;quot;做了什么&amp;quot;。&lt;/p&gt;
 &lt;p&gt;&lt;strong&gt;第 1 步：确认错误来自 VirtualBox 而非 eNSP&lt;/strong&gt;&lt;/p&gt;
 &lt;p&gt;我打开 eNSP 的日志目录（通常在 &lt;code&gt;安装目录\eNSP\vboxserver\log\&lt;/code&gt;），找到一条关键日志：&lt;/p&gt;
@@ -263,7 +403,7 @@
 &lt;/div&gt;&lt;p&gt;这时我才意识到：系统里有两块 Host-Only 网卡，eNSP 引用的那块已经损坏（状态 Down、MAC 全 0），导致我一直启动失败，而真正能用的是另一块带 &lt;code&gt;#2&lt;/code&gt; 后缀的网卡。&lt;/p&gt;
 &lt;br /&gt;
 &lt;p&gt;&lt;strong&gt;判断逻辑&lt;/strong&gt;：用 &lt;code&gt;VBoxManage list hostonlyifs&lt;/code&gt; 列出所有网卡，对比&amp;quot;eNSP 引用的名字&amp;quot;和&amp;quot;实际健康网卡的名字&amp;quot;，发现两者对不上。&lt;/p&gt;
-&lt;h3 id="43-完整解决步骤小白可照做"&gt;4.3 完整解决步骤（小白可照做）
+&lt;h3 id="53-完整解决步骤小白可照做"&gt;5.3 完整解决步骤（小白可照做）
 &lt;/h3&gt;
  &lt;blockquote&gt;
  &lt;p&gt;⚠️ &lt;strong&gt;适用范围声明&lt;/strong&gt;：以下步骤只针对&amp;quot;确认存在新版 VirtualBox 残留驱动 + 开启 Hyper-V + 网卡名不匹配&amp;quot;的叠加场景。不要在没有确认问题的情况下盲目执行，尤其是改系统启动项的操作。&lt;/p&gt;
@@ -319,7 +459,7 @@
 &lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-cmd" data-lang="cmd"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;VBoxManage list hostonlyifs
 &lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
 &lt;/div&gt;
-&lt;/div&gt;&lt;ol&gt;
+&lt;/div&gt;&lt;ol start="2"&gt;
 &lt;li&gt;记下状态为 Up、有正常 IP 的那块网卡的完整名字（例如 &lt;code&gt;... #2&lt;/code&gt;）。&lt;/li&gt;
 &lt;li&gt;找到 eNSP 的基础镜像配置文件（&lt;code&gt;.vbox&lt;/code&gt; 文件，在 eNSP 安装目录的 VBoxServer 下，每个设备类型一个，如路由器、无线设备等）。&lt;/li&gt;
 &lt;li&gt;先备份每个 &lt;code&gt;.vbox&lt;/code&gt; 文件，再把其中引用的旧网卡名全部替换成第 1 步记下的正确名字。
@@ -340,7 +480,7 @@
 &lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
 &lt;/div&gt;
 &lt;/div&gt;&lt;p&gt;如果提示 &lt;code&gt;successfully started&lt;/code&gt;，说明底层已通，再回 eNSP GUI 启动设备，确认&amp;quot;错误代码 40&amp;quot;不再出现。&lt;/p&gt;
-&lt;h3 id="44-排查经验总结"&gt;4.4 排查经验总结
+&lt;h3 id="54-排查经验总结"&gt;5.4 排查经验总结
 &lt;/h3&gt;&lt;p&gt;这次排查给我最大的教训是：&lt;strong&gt;遇到&amp;quot;教程全试过都没用&amp;quot;的错误，一定要去翻日志，用错误码说话，而不是继续盲目重装。&lt;/strong&gt;&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;code&gt;VBoxHardening.log&lt;/code&gt; 里的 &lt;code&gt;VERR_SUP_VP_NOT_SIGNED_WITH_BUILD_CERT&lt;/code&gt; 直指驱动签名冲突；&lt;/li&gt;
@@ -348,8 +488,8 @@
 &lt;li&gt;报错信息是层层递进的：修好一个问题，下一个问题才会暴露出来，所以要有耐心逐个击破。&lt;/li&gt;
 &lt;/ul&gt;
 &lt;hr&gt;
-&lt;h2 id="五避坑总结与预防指南"&gt;五、避坑总结与预防指南
-&lt;/h2&gt;&lt;h3 id="51-易触发错误-40-的操作习惯请对照自查"&gt;5.1 易触发错误 40 的操作习惯（请对照自查）
+&lt;h2 id="六避坑总结与预防指南"&gt;六、避坑总结与预防指南
+&lt;/h2&gt;&lt;h3 id="61-易触发错误-40-的操作习惯请对照自查"&gt;6.1 易触发错误 40 的操作习惯（请对照自查）
 &lt;/h3&gt;&lt;table&gt;
  &lt;thead&gt;
  &lt;tr&gt;
@@ -370,6 +510,16 @@
  &lt;td&gt;用 eNSP 时临时关闭 Hyper-V&lt;/td&gt;
  &lt;/tr&gt;
  &lt;tr&gt;
+ &lt;td&gt;Windows 大版本更新后不复检虚拟化状态&lt;/td&gt;
+ &lt;td&gt;VBS 被默认开启，报 40&lt;/td&gt;
+ &lt;td&gt;更新后跑一次 &lt;code&gt;msinfo32&lt;/code&gt;，确认 VBS 未启用&lt;/td&gt;
+ &lt;/tr&gt;
+ &lt;tr&gt;
+ &lt;td&gt;只关「内存完整性」不关 VBS 本体&lt;/td&gt;
+ &lt;td&gt;VBS 常驻，问题照旧&lt;/td&gt;
+ &lt;td&gt;按 4.4 节两条命令一起关，然后重启&lt;/td&gt;
+ &lt;/tr&gt;
+ &lt;tr&gt;
  &lt;td&gt;反复重装 eNSP 但不清残留&lt;/td&gt;
  &lt;td&gt;旧驱动、旧配置残留&lt;/td&gt;
  &lt;td&gt;卸载后手动删目录、清注册表&lt;/td&gt;
@@ -386,15 +536,21 @@
  &lt;/tr&gt;
  &lt;/tbody&gt;
 &lt;/table&gt;
-&lt;h3 id="52-长期预防建议"&gt;5.2 长期预防建议
+&lt;h3 id="62-长期预防建议"&gt;6.2 长期预防建议
 &lt;/h3&gt;&lt;ol&gt;
-&lt;li&gt;&lt;strong&gt;装 eNSP 前先做系统&amp;quot;干净化&amp;quot;&lt;/strong&gt;：确认没有其他虚拟化软件残留，关闭 Hyper-V 和杀毒。&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;固定一套环境&lt;/strong&gt;：可以使用虚拟机搭建eNSP的固定环境，避免和 WSL2/Docker/游戏模拟器混用。&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;养成看日志的习惯&lt;/strong&gt;：报错先看 &lt;code&gt;eNSP\vboxserver\log&lt;/code&gt; 和 VirtualBox 的 &lt;code&gt;VBoxHardening.log&lt;/code&gt;，错误码比直觉可靠。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;装 eNSP 前先做系统&amp;quot;干净化&amp;quot;&lt;/strong&gt;：确认没有其他虚拟化软件残留，关闭 Hyper-V、VBS 和杀毒。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;固定一套环境&lt;/strong&gt;：可以使用虚拟机搭建 eNSP 的固定环境，避免和 WSL2/Docker/游戏模拟器混用。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;养成看日志的习惯&lt;/strong&gt;：报错先看 &lt;code&gt;eNSP\vboxserver\log&lt;/code&gt;、设备目录下的 &lt;code&gt;Logs\VBox.log&lt;/code&gt;，以及 &lt;code&gt;VBoxHardening.log&lt;/code&gt;，错误码比直觉可靠。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;记住自查口诀&lt;/strong&gt;：报 40 → &lt;code&gt;msinfo32&lt;/code&gt; 看「基于虚拟化的安全性」→ 显示&amp;quot;正在运行&amp;quot;就先关 VBS 再试，别急着重装。&lt;/li&gt;
 &lt;li&gt;&lt;strong&gt;善用系统快照/还原点&lt;/strong&gt;：在环境能正常跑的时候创建一个还原点，出问题一键回退，比反复重装快得多。&lt;/li&gt;
 &lt;/ol&gt;
 &lt;hr&gt;
-&lt;h2 id="六end"&gt;六、END
-&lt;/h2&gt;&lt;p&gt;以上就是 eNSP 错误代码 40 的完整排查思路，从最常见的 5 个通用场景，到最棘手的&amp;quot;驱动冲突 + Hyper-V + 网卡错乱&amp;quot;叠加案例，都讲到了。&lt;/p&gt;
+&lt;h2 id="七end"&gt;七、END
+&lt;/h2&gt;&lt;p&gt;以上就是 eNSP 错误代码 40 的完整排查思路：从最常见的 5 个通用场景，到&amp;quot;Windows 更新后 VBS 抢占虚拟化&amp;quot;这个新坑，再到&amp;quot;驱动冲突 + Hyper-V + 网卡错乱&amp;quot;的多层叠加案例，都讲到了。&lt;/p&gt;
 &lt;p&gt;如果你也遇到了这个错误，或者用别的方法解决了（比如某个我没提到的隐藏坑），欢迎在评论区留言交流。你的一句经验，可能正好是下一位苦命孩子的答案。&lt;/p&gt;
-&lt;p&gt;可以转发给同样被 eNSP 折磨的朋友，我已经被折磨好几天了TvT，也算是终于解决了，可喜可贺喵。&lt;/p&gt;</description></item></channel></rss>
+&lt;p&gt;可以转发给同样被 eNSP 折磨的朋友，我已经被折磨好几天了TvT，也算是终于解决了，可喜可贺喵。&lt;/p&gt;
+
+ &lt;blockquote&gt;
+ &lt;p&gt;&lt;strong&gt;更新记录&lt;/strong&gt;：本文首发于 2026-09-15；2026-11-30 补充了第四部分「系统更新后突然报 40 —— VBS 抢走了虚拟化」的现象、定位、解决与验证&lt;/p&gt;
+
+ &lt;/blockquote&gt;</description></item></channel></rss>
