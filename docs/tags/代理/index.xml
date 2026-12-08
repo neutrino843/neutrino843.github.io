@@ -1,0 +1,339 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>代理 on neutrino</title><link>https://neutrino843.github.io/tags/%E4%BB%A3%E7%90%86/</link><description>Recent content in 代理 on neutrino</description><generator>Hugo -- gohugo.io</generator><language>zh-cn</language><lastBuildDate>Tue, 08 Dec 2026 00:00:00 +0000</lastBuildDate><atom:link href="https://neutrino843.github.io/tags/%E4%BB%A3%E7%90%86/index.xml" rel="self" type="application/rss+xml"/><item><title>Windows 下代理报错（os error 10061）通用排查手册：以 Codex / AI 客户端为例</title><link>https://neutrino843.github.io/post/windows-proxy-os-error-10061/</link><pubDate>Tue, 08 Dec 2026 00:00:00 +0000</pubDate><guid>https://neutrino843.github.io/post/windows-proxy-os-error-10061/</guid><description>
+ &lt;blockquote&gt;
+ &lt;p&gt;&lt;strong&gt;适用场景&lt;/strong&gt;：Windows 下开启代理软件的 &lt;strong&gt;TUN 模式&lt;/strong&gt;（如 Clash Verge / Mihomo、sing-box、v2rayN 等）后，浏览器访问外网正常，但 OpenAI Codex、Claude Code、Cursor、Git、Python / Node / Rust 等客户端或命令行工具频繁报连接失败或 &lt;code&gt;os error 10061&lt;/code&gt;（目标计算机积极拒绝）。&lt;/p&gt;
+
+ &lt;/blockquote&gt;
+&lt;h2 id="0-30-秒快速定位清单"&gt;0. 30 秒快速定位清单
+&lt;/h2&gt;&lt;p&gt;如果你正在排障，可以直接按以下顺序核对，绝大多数 &lt;code&gt;10061&lt;/code&gt; 都能在 2 分钟内定位：&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;strong&gt;看环境变量&lt;/strong&gt;：检查用户级与系统级是否存在失效的 &lt;code&gt;HTTP_PROXY&lt;/code&gt; / &lt;code&gt;HTTPS_PROXY&lt;/code&gt; / &lt;code&gt;ALL_PROXY&lt;/code&gt;。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;看系统代理与 WinHTTP&lt;/strong&gt;：确认 Windows 系统代理已关闭，且 WinHTTP 未残留旧端口。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;看应用私有配置（最易遗漏）&lt;/strong&gt;：排查工具专属配置文件（如 &lt;code&gt;.codex\.env&lt;/code&gt;、&lt;code&gt;.gitconfig&lt;/code&gt;、&lt;code&gt;.npmrc&lt;/code&gt;、&lt;code&gt;pip.ini&lt;/code&gt;、项目 &lt;code&gt;.env&lt;/code&gt; 或 IDE 代理设置）。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;做独立连通性测试&lt;/strong&gt;：用 &lt;code&gt;curl.exe&lt;/code&gt; 验证底层 TUN 链路本身是否通畅。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;彻底重启进程&lt;/strong&gt;：修改配置后必须新开终端，并彻底结束目标程序及其后台子进程。&lt;/li&gt;
+&lt;/ol&gt;
+&lt;hr&gt;
+&lt;h2 id="1-典型故障现象"&gt;1. 典型故障现象
+&lt;/h2&gt;&lt;p&gt;以一次真实排查为例：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;运行环境&lt;/strong&gt;：Windows + Windows PowerShell 5.1 + Clash Verge（已开启 TUN 模式）&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;故障客户端&lt;/strong&gt;：Windows 版 OpenAI Codex 桌面端（MSIX 安装包 &lt;code&gt;OpenAI.Codex_*&lt;/code&gt;，包含前端进程 &lt;code&gt;ChatGPT.exe&lt;/code&gt; 与后端核心进程 &lt;code&gt;codex.exe&lt;/code&gt;）&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;报错表现&lt;/strong&gt;：浏览器及其他软件网络访问正常；Codex 发送消息时持续提示 &lt;code&gt;Reconnecting... waiting for network&lt;/code&gt;、&lt;code&gt;Connection failed: error sending request&lt;/code&gt;，重试耗尽后报错：&lt;/li&gt;
+&lt;/ul&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-text" data-lang="text"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;stream disconnected before completion: 由于目标计算机积极拒绝，无法连接。 (os error 10061)
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;hr&gt;
+&lt;h2 id="2-报错机理分析"&gt;2. 报错机理分析
+&lt;/h2&gt;&lt;h3 id="21-os-error-10061-意味着什么"&gt;2.1 &lt;code&gt;os error 10061&lt;/code&gt; 意味着什么
+&lt;/h3&gt;&lt;p&gt;&lt;code&gt;os error 10061&lt;/code&gt; 对应 Windows Winsock 错误码 &lt;code&gt;WSAECONNREFUSED&lt;/code&gt;。在 TCP 层，这代表客户端发出连接请求（&lt;code&gt;SYN&lt;/code&gt;）后，目标主机明确返回了拒绝响应（&lt;code&gt;RST&lt;/code&gt;）。&lt;/p&gt;
+&lt;p&gt;靠错误码即可迅速区分故障方向，避免在节点质量上浪费时间：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;连接超时（&lt;code&gt;10060&lt;/code&gt;）或中途重置（&lt;code&gt;10054&lt;/code&gt;）&lt;/strong&gt;：通常发生在公网链路、代理节点异常或防火墙丢包。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;积极拒绝（&lt;code&gt;10061&lt;/code&gt;）&lt;/strong&gt;：几乎总是因为客户端正在连接&lt;strong&gt;本机回环地址（&lt;code&gt;127.0.0.1&lt;/code&gt; 或 &lt;code&gt;::1&lt;/code&gt;）上一个当前无人监听的端口&lt;/strong&gt;。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;code&gt;stream disconnected before completion&lt;/code&gt; 则是上层客户端对流式响应中断的提示：连接在建立或读取完整流之前即失败。&lt;/p&gt;
+&lt;h3 id="22-为什么浏览器正常只有开发工具--ai-客户端报错"&gt;2.2 为什么浏览器正常，只有开发工具 / AI 客户端报错
+&lt;/h3&gt;&lt;p&gt;开启代理软件的 &lt;strong&gt;TUN 模式&lt;/strong&gt;后，流量接管发生在操作系统的三层网络接口（虚拟网卡）。&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;浏览器&lt;/strong&gt;：在未开启系统代理时，直接向目标域名发起外网连接，数据包正常路由进 TUN 虚拟网卡，由代理内核转发。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;开发工具 / AI 客户端&lt;/strong&gt;：底层网络库（如 Rust &lt;code&gt;reqwest&lt;/code&gt;、Node &lt;code&gt;undici&lt;/code&gt;、Python &lt;code&gt;httpx&lt;/code&gt;/&lt;code&gt;requests&lt;/code&gt;、Go &lt;code&gt;net/http&lt;/code&gt;）通常会优先读取&lt;strong&gt;应用私有配置&lt;/strong&gt;与&lt;strong&gt;环境变量&lt;/strong&gt;。只要任意一处残留了旧代理端口（如 &lt;code&gt;http://127.0.0.1:7890&lt;/code&gt; 或 &lt;code&gt;http://127.0.0.1:12450&lt;/code&gt;），请求就会被显式发往本机回环接口（Loopback），&lt;strong&gt;根本不会进入 TUN 网卡&lt;/strong&gt;，进而因端口无人监听直接触发 &lt;code&gt;10061&lt;/code&gt;。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;hr&gt;
+&lt;h2 id="3-windows-下代理配置的生效层级"&gt;3. Windows 下代理配置的生效层级
+&lt;/h2&gt;&lt;p&gt;客户端发起 HTTP / HTTPS / WebSocket 请求时，配置影响路径大致按以下优先级生效（&lt;strong&gt;越靠上越容易覆盖底层网络行为&lt;/strong&gt;）：&lt;/p&gt;
+&lt;table&gt;
+ &lt;thead&gt;
+ &lt;tr&gt;
+ &lt;th&gt;层级&lt;/th&gt;
+ &lt;th&gt;配置位置&lt;/th&gt;
+ &lt;th&gt;典型作用范围&lt;/th&gt;
+ &lt;th&gt;常见残留风险&lt;/th&gt;
+ &lt;/tr&gt;
+ &lt;/thead&gt;
+ &lt;tbody&gt;
+ &lt;tr&gt;
+ &lt;td&gt;1. 应用私有配置&lt;/td&gt;
+ &lt;td&gt;如 &lt;code&gt;%USERPROFILE%\.codex\.env&lt;/code&gt;、&lt;code&gt;config.toml&lt;/code&gt;、&lt;code&gt;~/.gitconfig&lt;/code&gt;、&lt;code&gt;~/.npmrc&lt;/code&gt;、项目 &lt;code&gt;.env&lt;/code&gt;、IDE 内置代理&lt;/td&gt;
+ &lt;td&gt;仅对应应用及其子进程&lt;/td&gt;
+ &lt;td&gt;切换代理工具后最易遗忘；&lt;strong&gt;清空系统环境变量也无法清除该层配置&lt;/strong&gt;&lt;/td&gt;
+ &lt;/tr&gt;
+ &lt;tr&gt;
+ &lt;td&gt;2. 进程环境变量&lt;/td&gt;
+ &lt;td&gt;&lt;code&gt;HTTP_PROXY&lt;/code&gt;、&lt;code&gt;HTTPS_PROXY&lt;/code&gt;、&lt;code&gt;ALL_PROXY&lt;/code&gt;、&lt;code&gt;NO_PROXY&lt;/code&gt;（用户级 / 系统级）&lt;/td&gt;
+ &lt;td&gt;CLI 工具及 Rust / Node / Python / Go 等开发生态&lt;/td&gt;
+ &lt;td&gt;修改后仅对&lt;strong&gt;新启动进程&lt;/strong&gt;生效，已打开的窗口与后台常驻进程仍沿用旧值&lt;/td&gt;
+ &lt;/tr&gt;
+ &lt;tr&gt;
+ &lt;td&gt;3. 系统代理（WinINet / WinHTTP）&lt;/td&gt;
+ &lt;td&gt;注册表 &lt;code&gt;Internet Settings&lt;/code&gt;（WinINet）；&lt;code&gt;netsh winhttp&lt;/code&gt;（WinHTTP）&lt;/td&gt;
+ &lt;td&gt;浏览器、部分桌面软件及 Windows 系统服务&lt;/td&gt;
+ &lt;td&gt;旧代理软件异常退出时可能残留 &lt;code&gt;ProxyEnable = 1&lt;/code&gt; 或 WinHTTP 静态代理&lt;/td&gt;
+ &lt;/tr&gt;
+ &lt;tr&gt;
+ &lt;td&gt;4. 三层虚拟网卡（TUN）&lt;/td&gt;
+ &lt;td&gt;Clash Verge / sing-box / v2rayN 的 TUN 模式&lt;/td&gt;
+ &lt;td&gt;操作系统级出站流量&lt;/td&gt;
+ &lt;td&gt;若第 1–3 层把流量指向了无效的 &lt;code&gt;127.0.0.1&lt;/code&gt; 端口，请求不会到达此层&lt;/td&gt;
+ &lt;/tr&gt;
+ &lt;tr&gt;
+ &lt;td&gt;5. 本地 Hosts 映射&lt;/td&gt;
+ &lt;td&gt;&lt;code&gt;C:\Windows\System32\drivers\etc\hosts&lt;/code&gt;&lt;/td&gt;
+ &lt;td&gt;系统级域名解析&lt;/td&gt;
+ &lt;td&gt;若曾将目标域名指向 &lt;code&gt;127.0.0.1&lt;/code&gt; 且本地反代服务已停，同样触发 &lt;code&gt;10061&lt;/code&gt;&lt;/td&gt;
+ &lt;/tr&gt;
+ &lt;/tbody&gt;
+&lt;/table&gt;
+&lt;hr&gt;
+&lt;h2 id="4-排查实战复盘以-codex-为例"&gt;4. 排查实战复盘（以 Codex 为例）
+&lt;/h2&gt;&lt;p&gt;此类问题往往不是单点残留，建议通过&lt;strong&gt;分层检查 + 独立连通性测试&lt;/strong&gt;形成完整证据链。&lt;/p&gt;
+&lt;h3 id="第一步清理环境变量中的旧端口残留"&gt;第一步：清理环境变量中的旧端口残留
+&lt;/h3&gt;&lt;p&gt;检查环境变量时，首先发现此前代理留下的 &lt;code&gt;7890&lt;/code&gt; 端口：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;span class="lnt"&gt;2
+&lt;/span&gt;&lt;span class="lnt"&gt;3
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-text" data-lang="text"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;HTTP_PROXY = http://127.0.0.1:7890
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;HTTPS_PROXY = http://127.0.0.1:7890
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;NO_PROXY = localhost,127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,*.local
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;清空用户级与系统级环境变量、关闭系统代理并重启后，Codex 依旧报错。这说明&lt;strong&gt;环境变量不是唯一来源&lt;/strong&gt;。&lt;/p&gt;
+&lt;h3 id="第二步多维度联合诊断锁定真正根因"&gt;第二步：多维度联合诊断，锁定真正根因
+&lt;/h3&gt;&lt;p&gt;在新开的 PowerShell 窗口中依次核对环境变量、系统代理、应用本地配置及底层链路，得到四项事实。&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;① 环境变量已清空&lt;/strong&gt;：当前进程 &lt;code&gt;Env:&lt;/code&gt; 中无 &lt;code&gt;proxy&lt;/code&gt; 相关项。&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;② Windows 系统代理未启用&lt;/strong&gt;：注册表 &lt;code&gt;ProxyEnable = 0&lt;/code&gt;（&lt;code&gt;ProxyServer&lt;/code&gt; 中留存的旧地址在 &lt;code&gt;ProxyEnable = 0&lt;/code&gt; 时不生效）。&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;③ 底层 TUN 链路正常&lt;/strong&gt;：用 &lt;code&gt;curl.exe&lt;/code&gt; 直接请求 &lt;code&gt;https://api.openai.com/v1/models&lt;/code&gt;，返回：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-text" data-lang="text"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;remote_ip=198.18.0.107 http_code=401
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;http_code=401&lt;/code&gt; 证明 DNS、TCP、TLS 握手与 HTTP 通信全部通畅（401 仅因未携带 API Key）。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;198.18.0.107&lt;/code&gt; 属于 Clash 默认的 Fake-IP 网段（&lt;code&gt;198.18.0.0/15&lt;/code&gt;），直接证实流量已被 TUN 接管。&lt;/li&gt;
+&lt;/ul&gt;
+
+ &lt;blockquote&gt;
+ &lt;p&gt;注：若代理采用的是 &lt;strong&gt;Redir-Host 模式&lt;/strong&gt;或未启用 Fake-IP，&lt;code&gt;remote_ip&lt;/code&gt; 会显示真实公网 IP，同样以 &lt;code&gt;http_code&lt;/code&gt; 为准。&lt;/p&gt;
+
+ &lt;/blockquote&gt;
+&lt;p&gt;&lt;strong&gt;④ 定位应用私有残留&lt;/strong&gt;：在 &lt;code&gt;%USERPROFILE%\.codex\.env&lt;/code&gt; 中发现了此前使用 &lt;code&gt;sing-box&lt;/code&gt; 时写入的静态代理：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;span class="lnt"&gt;2
+&lt;/span&gt;&lt;span class="lnt"&gt;3
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-env" data-lang="env"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="nv"&gt;HTTP_PROXY&lt;/span&gt;&lt;span class="o"&gt;=&lt;/span&gt;http://127.0.0.1:12450
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="nv"&gt;HTTPS_PROXY&lt;/span&gt;&lt;span class="o"&gt;=&lt;/span&gt;http://127.0.0.1:12450
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="nv"&gt;NO_PROXY&lt;/span&gt;&lt;span class="o"&gt;=&lt;/span&gt;localhost,127.0.0.1,::1
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;由于 &lt;code&gt;sing-box&lt;/code&gt; 已停用，&lt;code&gt;12450&lt;/code&gt; 端口无人监听，Codex 读取 &lt;code&gt;.env&lt;/code&gt; 后向死端口发请求，直接触发 &lt;code&gt;os error 10061&lt;/code&gt;。&lt;/p&gt;
+&lt;h3 id="第三步移除私有配置并彻底重启进程"&gt;第三步：移除私有配置并彻底重启进程
+&lt;/h3&gt;&lt;p&gt;将 &lt;code&gt;%USERPROFILE%\.codex\.env&lt;/code&gt; 备份重命名为 &lt;code&gt;.env.bak&lt;/code&gt;，同时彻底结束前端 &lt;code&gt;ChatGPT&lt;/code&gt; 与后端 &lt;code&gt;codex&lt;/code&gt; 进程后重新启动，故障彻底恢复。&lt;/p&gt;
+&lt;h3 id="两个易混淆的附带核查项"&gt;两个易混淆的附带核查项
+&lt;/h3&gt;&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;自定义 Provider / Base URL&lt;/strong&gt;：例如 &lt;code&gt;%USERPROFILE%\.codex\config.toml&lt;/code&gt; 中的 &lt;code&gt;[model_providers.custom]&lt;/code&gt;（指向本地中转端口）。若未启用该 provider 不会影响默认连接；一旦切换且本地中转服务未启动，同样会报 &lt;code&gt;10061&lt;/code&gt;。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;CheckNetIsolation LoopbackExempt&lt;/code&gt;&lt;/strong&gt;：用于解除 Windows AppContainer（UWP / MSIX 应用）无法访问 &lt;code&gt;127.0.0.1&lt;/code&gt; 的沙箱限制。&lt;strong&gt;仅在显式使用本地端口代理转发 MSIX 应用时才需要配置&lt;/strong&gt;；纯 TUN 模式下流量不走本机回环端口，无需额外放行。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;hr&gt;
+&lt;h2 id="5-排查与修复指令速查windows-powershell-51"&gt;5. 排查与修复指令速查（Windows PowerShell 5.1）
+&lt;/h2&gt;&lt;h3 id="51-检查与清理环境变量"&gt;5.1 检查与清理环境变量
+&lt;/h3&gt;&lt;p&gt;查看当前终端生效的代理相关变量：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-powershell" data-lang="powershell"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="nb"&gt;Get-ChildItem&lt;/span&gt; &lt;span class="n"&gt;Env&lt;/span&gt;&lt;span class="err"&gt;:&lt;/span&gt; &lt;span class="p"&gt;|&lt;/span&gt; &lt;span class="nb"&gt;Where-Object&lt;/span&gt; &lt;span class="n"&gt;Name&lt;/span&gt; &lt;span class="o"&gt;-match&lt;/span&gt; &lt;span class="s1"&gt;&amp;#39;proxy|openai&amp;#39;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;清除&lt;strong&gt;用户级&lt;/strong&gt;与当前会话代理环境变量（普通权限即可执行）：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;span class="lnt"&gt;2
+&lt;/span&gt;&lt;span class="lnt"&gt;3
+&lt;/span&gt;&lt;span class="lnt"&gt;4
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-powershell" data-lang="powershell"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="k"&gt;foreach&lt;/span&gt; &lt;span class="p"&gt;(&lt;/span&gt;&lt;span class="nv"&gt;$name&lt;/span&gt; &lt;span class="k"&gt;in&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;HTTP_PROXY&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;&lt;span class="s2"&gt;&amp;#34;HTTPS_PROXY&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;&lt;span class="s2"&gt;&amp;#34;NO_PROXY&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;&lt;span class="s2"&gt;&amp;#34;ALL_PROXY&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;)&lt;/span&gt; &lt;span class="p"&gt;{&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt; &lt;span class="p"&gt;[&lt;/span&gt;&lt;span class="no"&gt;Environment&lt;/span&gt;&lt;span class="p"&gt;]::&lt;/span&gt;&lt;span class="n"&gt;SetEnvironmentVariable&lt;/span&gt;&lt;span class="p"&gt;(&lt;/span&gt;&lt;span class="nv"&gt;$name&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt; &lt;span class="vm"&gt;$null&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;User&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;)&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt; &lt;span class="nb"&gt;Remove-Item&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;Env:&lt;/span&gt;&lt;span class="nv"&gt;$name&lt;/span&gt;&lt;span class="s2"&gt;&amp;#34;&lt;/span&gt; &lt;span class="n"&gt;-ErrorAction&lt;/span&gt; &lt;span class="n"&gt;SilentlyContinue&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="p"&gt;}&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;若系统级也存在残留，请&lt;strong&gt;以管理员身份运行 PowerShell&lt;/strong&gt; 执行：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;span class="lnt"&gt;2
+&lt;/span&gt;&lt;span class="lnt"&gt;3
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-powershell" data-lang="powershell"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="k"&gt;foreach&lt;/span&gt; &lt;span class="p"&gt;(&lt;/span&gt;&lt;span class="nv"&gt;$name&lt;/span&gt; &lt;span class="k"&gt;in&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;HTTP_PROXY&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;&lt;span class="s2"&gt;&amp;#34;HTTPS_PROXY&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;&lt;span class="s2"&gt;&amp;#34;NO_PROXY&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt;&lt;span class="s2"&gt;&amp;#34;ALL_PROXY&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;)&lt;/span&gt; &lt;span class="p"&gt;{&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt; &lt;span class="p"&gt;[&lt;/span&gt;&lt;span class="no"&gt;Environment&lt;/span&gt;&lt;span class="p"&gt;]::&lt;/span&gt;&lt;span class="n"&gt;SetEnvironmentVariable&lt;/span&gt;&lt;span class="p"&gt;(&lt;/span&gt;&lt;span class="nv"&gt;$name&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt; &lt;span class="vm"&gt;$null&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;Machine&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;)&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="p"&gt;}&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;
+ &lt;blockquote&gt;
+ &lt;p&gt;说明：Windows 环境变量不区分大小写，以上操作会同时清理小写形式（如 &lt;code&gt;http_proxy&lt;/code&gt;）。修改后必须&lt;strong&gt;新开终端&lt;/strong&gt;并&lt;strong&gt;彻底重启目标程序&lt;/strong&gt;。&lt;/p&gt;
+
+ &lt;/blockquote&gt;
+&lt;h3 id="52-检查系统代理wininet-与-winhttp及-hosts"&gt;5.2 检查系统代理（WinINet 与 WinHTTP）及 Hosts
+&lt;/h3&gt;&lt;p&gt;查看 WinINet 系统代理（注册表）：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-powershell" data-lang="powershell"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="nb"&gt;Get-ItemProperty&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings&amp;#34;&lt;/span&gt; &lt;span class="p"&gt;|&lt;/span&gt; &lt;span class="nb"&gt;Select-Object&lt;/span&gt; &lt;span class="n"&gt;ProxyEnable&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt; &lt;span class="n"&gt;ProxyServer&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt; &lt;span class="n"&gt;AutoConfigURL&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;ProxyEnable = 0&lt;/code&gt;：未启用手动系统代理。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;ProxyEnable = 1&lt;/code&gt;：正在使用 &lt;code&gt;ProxyServer&lt;/code&gt; 中的地址。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;查看 WinHTTP 代理（若非&amp;quot;直接访问&amp;quot;，可用管理员权限执行 &lt;code&gt;netsh winhttp reset proxy&lt;/code&gt; 重置）：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-powershell" data-lang="powershell"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="n"&gt;netsh&lt;/span&gt; &lt;span class="n"&gt;winhttp&lt;/span&gt; &lt;span class="n"&gt;show&lt;/span&gt; &lt;span class="n"&gt;proxy&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;查看 Hosts 有效映射（排除注释和空行）：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-powershell" data-lang="powershell"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="nb"&gt;Get-Content&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;&lt;/span&gt;&lt;span class="nv"&gt;$env:SystemRoot&lt;/span&gt;&lt;span class="s2"&gt;\System32\drivers\etc\hosts&amp;#34;&lt;/span&gt; &lt;span class="p"&gt;|&lt;/span&gt; &lt;span class="nb"&gt;Where-Object&lt;/span&gt; &lt;span class="p"&gt;{&lt;/span&gt; &lt;span class="nv"&gt;$_&lt;/span&gt; &lt;span class="o"&gt;-and&lt;/span&gt; &lt;span class="nv"&gt;$_&lt;/span&gt; &lt;span class="o"&gt;-notmatch&lt;/span&gt; &lt;span class="s1"&gt;&amp;#39;^\s*#&amp;#39;&lt;/span&gt; &lt;span class="p"&gt;}&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;h3 id="53-检查应用私有配置以-codex-为例"&gt;5.3 检查应用私有配置（以 Codex 为例）
+&lt;/h3&gt;&lt;p&gt;只读查看 &lt;code&gt;.codex\.env&lt;/code&gt; 和 &lt;code&gt;config.toml&lt;/code&gt;（自动过滤密钥字段，防止误露敏感信息）：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;span class="lnt"&gt;2
+&lt;/span&gt;&lt;span class="lnt"&gt;3
+&lt;/span&gt;&lt;span class="lnt"&gt;4
+&lt;/span&gt;&lt;span class="lnt"&gt;5
+&lt;/span&gt;&lt;span class="lnt"&gt;6
+&lt;/span&gt;&lt;span class="lnt"&gt;7
+&lt;/span&gt;&lt;span class="lnt"&gt;8
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-powershell" data-lang="powershell"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="k"&gt;if&lt;/span&gt; &lt;span class="p"&gt;(&lt;/span&gt;&lt;span class="nb"&gt;Test-Path&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;&lt;/span&gt;&lt;span class="nv"&gt;$env:USERPROFILE&lt;/span&gt;&lt;span class="s2"&gt;\.codex\.env&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;)&lt;/span&gt; &lt;span class="p"&gt;{&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt; &lt;span class="nb"&gt;Write-Host&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;--- .env ---&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt; &lt;span class="nb"&gt;Get-Content&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;&lt;/span&gt;&lt;span class="nv"&gt;$env:USERPROFILE&lt;/span&gt;&lt;span class="s2"&gt;\.codex\.env&amp;#34;&lt;/span&gt; &lt;span class="p"&gt;|&lt;/span&gt; &lt;span class="nb"&gt;Where-Object&lt;/span&gt; &lt;span class="p"&gt;{&lt;/span&gt; &lt;span class="nv"&gt;$_&lt;/span&gt; &lt;span class="o"&gt;-match&lt;/span&gt; &lt;span class="s1"&gt;&amp;#39;proxy|url|host|port&amp;#39;&lt;/span&gt; &lt;span class="p"&gt;}&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="p"&gt;}&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="k"&gt;if&lt;/span&gt; &lt;span class="p"&gt;(&lt;/span&gt;&lt;span class="nb"&gt;Test-Path&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;&lt;/span&gt;&lt;span class="nv"&gt;$env:USERPROFILE&lt;/span&gt;&lt;span class="s2"&gt;\.codex\config.toml&amp;#34;&lt;/span&gt;&lt;span class="p"&gt;)&lt;/span&gt; &lt;span class="p"&gt;{&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt; &lt;span class="nb"&gt;Write-Host&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;--- config.toml ---&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt; &lt;span class="nb"&gt;Get-Content&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;&lt;/span&gt;&lt;span class="nv"&gt;$env:USERPROFILE&lt;/span&gt;&lt;span class="s2"&gt;\.codex\config.toml&amp;#34;&lt;/span&gt; &lt;span class="p"&gt;|&lt;/span&gt; &lt;span class="nb"&gt;Where-Object&lt;/span&gt; &lt;span class="p"&gt;{&lt;/span&gt; &lt;span class="nv"&gt;$_&lt;/span&gt; &lt;span class="o"&gt;-notmatch&lt;/span&gt; &lt;span class="s1"&gt;&amp;#39;key|token|secret&amp;#39;&lt;/span&gt; &lt;span class="p"&gt;}&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="p"&gt;}&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;列出 &lt;code&gt;.codex&lt;/code&gt; 目录中包含 &lt;code&gt;env&lt;/code&gt; 的文件（&lt;code&gt;-Force&lt;/code&gt; 显示隐藏文件）：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-powershell" data-lang="powershell"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="nb"&gt;Get-ChildItem&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;&lt;/span&gt;&lt;span class="nv"&gt;$env:USERPROFILE&lt;/span&gt;&lt;span class="s2"&gt;\.codex&amp;#34;&lt;/span&gt; &lt;span class="n"&gt;-Force&lt;/span&gt; &lt;span class="p"&gt;|&lt;/span&gt; &lt;span class="nb"&gt;Where-Object&lt;/span&gt; &lt;span class="n"&gt;Name&lt;/span&gt; &lt;span class="o"&gt;-match&lt;/span&gt; &lt;span class="s1"&gt;&amp;#39;env&amp;#39;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;将 &lt;code&gt;.env&lt;/code&gt; 重命名为 &lt;code&gt;.env.bak&lt;/code&gt; 备份（成功时无输出，重复执行会提示找不到文件）：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-powershell" data-lang="powershell"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="nb"&gt;Move-Item&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;&lt;/span&gt;&lt;span class="nv"&gt;$env:USERPROFILE&lt;/span&gt;&lt;span class="s2"&gt;\.codex\.env&amp;#34;&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;&lt;/span&gt;&lt;span class="nv"&gt;$env:USERPROFILE&lt;/span&gt;&lt;span class="s2"&gt;\.codex\.env.bak&amp;#34;&lt;/span&gt; &lt;span class="n"&gt;-Force&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;
+ &lt;blockquote&gt;
+ &lt;p&gt;若排查其他工具，可顺带检查：&lt;code&gt;git config --list --show-origin | Select-String proxy&lt;/code&gt;、&lt;code&gt;npm config list&lt;/code&gt;、以及项目根目录下的 &lt;code&gt;.env&lt;/code&gt;。&lt;/p&gt;
+
+ &lt;/blockquote&gt;
+&lt;h3 id="54-检测本地端口监听与代理实际端口"&gt;5.4 检测本地端口监听与代理实际端口
+&lt;/h3&gt;&lt;p&gt;测试指定本地端口是否有进程监听（以 &lt;code&gt;7897&lt;/code&gt; 为例）：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-powershell" data-lang="powershell"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="nb"&gt;Test-NetConnection&lt;/span&gt; &lt;span class="mf"&gt;127.0&lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="py"&gt;0&lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="py"&gt;1&lt;/span&gt; &lt;span class="n"&gt;-Port&lt;/span&gt; &lt;span class="mf"&gt;7897&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;反查常见代理内核（Clash / Mihomo / sing-box / v2ray / xray）当前实际监听的端口：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;span class="lnt"&gt;2
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-powershell" data-lang="powershell"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="nv"&gt;$proxyIds&lt;/span&gt; &lt;span class="p"&gt;=&lt;/span&gt; &lt;span class="p"&gt;(&lt;/span&gt;&lt;span class="nb"&gt;Get-Process&lt;/span&gt; &lt;span class="p"&gt;|&lt;/span&gt; &lt;span class="nb"&gt;Where-Object&lt;/span&gt; &lt;span class="n"&gt;Name&lt;/span&gt; &lt;span class="o"&gt;-match&lt;/span&gt; &lt;span class="s1"&gt;&amp;#39;clash|mihomo|sing-box|v2ray|xray&amp;#39;&lt;/span&gt;&lt;span class="p"&gt;).&lt;/span&gt;&lt;span class="py"&gt;Id&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="nb"&gt;Get-NetTCPConnection&lt;/span&gt; &lt;span class="n"&gt;-State&lt;/span&gt; &lt;span class="n"&gt;Listen&lt;/span&gt; &lt;span class="n"&gt;-ErrorAction&lt;/span&gt; &lt;span class="n"&gt;SilentlyContinue&lt;/span&gt; &lt;span class="p"&gt;|&lt;/span&gt; &lt;span class="nb"&gt;Where-Object&lt;/span&gt; &lt;span class="p"&gt;{&lt;/span&gt; &lt;span class="nv"&gt;$proxyIds&lt;/span&gt; &lt;span class="o"&gt;-contains&lt;/span&gt; &lt;span class="nv"&gt;$_&lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="py"&gt;OwningProcess&lt;/span&gt; &lt;span class="p"&gt;}&lt;/span&gt; &lt;span class="p"&gt;|&lt;/span&gt; &lt;span class="nb"&gt;Select-Object&lt;/span&gt; &lt;span class="n"&gt;LocalAddress&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt; &lt;span class="n"&gt;LocalPort&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt; &lt;span class="n"&gt;OwningProcess&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;h3 id="55-独立验证底层网络连通性"&gt;5.5 独立验证底层网络连通性
+&lt;/h3&gt;&lt;p&gt;测试当前终端默认路由到目标 API 的连通性（以 OpenAI 为例）：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-powershell" data-lang="powershell"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="n"&gt;curl&lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="py"&gt;exe&lt;/span&gt; &lt;span class="n"&gt;-sSI&lt;/span&gt; &lt;span class="p"&gt;-&lt;/span&gt;&lt;span class="n"&gt;-max-time&lt;/span&gt; &lt;span class="mf"&gt;8&lt;/span&gt; &lt;span class="n"&gt;-w&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;remote_ip=%{remote_ip} http_code=%{http_code}\n&amp;#34;&lt;/span&gt; &lt;span class="n"&gt;-o&lt;/span&gt; &lt;span class="n"&gt;NUL&lt;/span&gt; &lt;span class="n"&gt;https&lt;/span&gt;&lt;span class="err"&gt;:&lt;/span&gt;&lt;span class="p"&gt;//&lt;/span&gt;&lt;span class="n"&gt;api&lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="py"&gt;openai&lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="n"&gt;com&lt;/span&gt;&lt;span class="p"&gt;/&lt;/span&gt;&lt;span class="n"&gt;v1&lt;/span&gt;&lt;span class="p"&gt;/&lt;/span&gt;&lt;span class="n"&gt;models&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;若上面报错 &lt;code&gt;10061&lt;/code&gt;，可加上 &lt;code&gt;--noproxy &amp;quot;*&amp;quot;&lt;/code&gt; 做对照测试：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-powershell" data-lang="powershell"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="n"&gt;curl&lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="py"&gt;exe&lt;/span&gt; &lt;span class="p"&gt;-&lt;/span&gt;&lt;span class="n"&gt;-noproxy&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;*&amp;#34;&lt;/span&gt; &lt;span class="n"&gt;-sSI&lt;/span&gt; &lt;span class="p"&gt;-&lt;/span&gt;&lt;span class="n"&gt;-max-time&lt;/span&gt; &lt;span class="mf"&gt;8&lt;/span&gt; &lt;span class="n"&gt;-w&lt;/span&gt; &lt;span class="s2"&gt;&amp;#34;remote_ip=%{remote_ip} http_code=%{http_code}\n&amp;#34;&lt;/span&gt; &lt;span class="n"&gt;-o&lt;/span&gt; &lt;span class="n"&gt;NUL&lt;/span&gt; &lt;span class="n"&gt;https&lt;/span&gt;&lt;span class="err"&gt;:&lt;/span&gt;&lt;span class="p"&gt;//&lt;/span&gt;&lt;span class="n"&gt;api&lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="py"&gt;openai&lt;/span&gt;&lt;span class="p"&gt;.&lt;/span&gt;&lt;span class="n"&gt;com&lt;/span&gt;&lt;span class="p"&gt;/&lt;/span&gt;&lt;span class="n"&gt;v1&lt;/span&gt;&lt;span class="p"&gt;/&lt;/span&gt;&lt;span class="n"&gt;models&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;ul&gt;
+&lt;li&gt;必须使用 &lt;code&gt;curl.exe&lt;/code&gt;，避免 PowerShell 5.1 将 &lt;code&gt;curl&lt;/code&gt; 解析为内置别名 &lt;code&gt;Invoke-WebRequest&lt;/code&gt;。&lt;/li&gt;
+&lt;li&gt;如果默认命令报错而 &lt;code&gt;--noproxy &amp;quot;*&amp;quot;&lt;/code&gt; 返回 &lt;code&gt;http_code=401&lt;/code&gt;，即可 &lt;strong&gt;100% 实锤&lt;/strong&gt;是终端环境变量中的无效代理导致的。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id="56-彻底结束客户端及后台残留进程"&gt;5.6 彻底结束客户端及后台残留进程
+&lt;/h3&gt;&lt;p&gt;以 Codex / ChatGPT 桌面端为例：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;span class="lnt"&gt;2
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-powershell" data-lang="powershell"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="nb"&gt;Get-Process&lt;/span&gt; &lt;span class="p"&gt;|&lt;/span&gt; &lt;span class="nb"&gt;Where-Object&lt;/span&gt; &lt;span class="n"&gt;Name&lt;/span&gt; &lt;span class="o"&gt;-match&lt;/span&gt; &lt;span class="s1"&gt;&amp;#39;ChatGPT|codex&amp;#39;&lt;/span&gt; &lt;span class="p"&gt;|&lt;/span&gt; &lt;span class="nb"&gt;Select-Object&lt;/span&gt; &lt;span class="n"&gt;Name&lt;/span&gt;&lt;span class="p"&gt;,&lt;/span&gt; &lt;span class="n"&gt;Id&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;&lt;span class="nb"&gt;Get-Process&lt;/span&gt; &lt;span class="p"&gt;|&lt;/span&gt; &lt;span class="nb"&gt;Where-Object&lt;/span&gt; &lt;span class="n"&gt;Name&lt;/span&gt; &lt;span class="o"&gt;-match&lt;/span&gt; &lt;span class="s1"&gt;&amp;#39;ChatGPT|codex&amp;#39;&lt;/span&gt; &lt;span class="p"&gt;|&lt;/span&gt; &lt;span class="nb"&gt;Stop-Process&lt;/span&gt; &lt;span class="n"&gt;-Force&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;hr&gt;
+&lt;h2 id="6-后续使用与防复发建议"&gt;6. 后续使用与防复发建议
+&lt;/h2&gt;&lt;ol&gt;
+&lt;li&gt;&lt;strong&gt;TUN 模式与本地端口代理不要混配&lt;/strong&gt;：开启 TUN 模式时，保持 Windows「系统代理」关闭，同时清理环境变量与工具私有配置文件中的静态本地代理端口。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;更换代理软件后统一巡检三处&lt;/strong&gt;：在 Clash Verge、sing-box、v2rayN 等工具间切换时，依次核对系统环境变量、工具私有配置（如 &lt;code&gt;.codex\.env&lt;/code&gt;、&lt;code&gt;.gitconfig&lt;/code&gt;、&lt;code&gt;.npmrc&lt;/code&gt;）以及 IDE 内置代理设置。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;显式配置本地代理时优先用 &lt;code&gt;127.0.0.1&lt;/code&gt;&lt;/strong&gt;：如果确实需要手动指定端口代理，优先填写 &lt;code&gt;http://127.0.0.1:&amp;lt;端口&amp;gt;&lt;/code&gt; 而不是 &lt;code&gt;http://localhost:&amp;lt;端口&amp;gt;&lt;/code&gt;，避免部分客户端将 &lt;code&gt;localhost&lt;/code&gt; 解析为 IPv6 &lt;code&gt;::1&lt;/code&gt;，而代理仅监听 IPv4，引发同款 &lt;code&gt;os error 10061&lt;/code&gt;。&lt;/li&gt;
+&lt;/ol&gt;</description></item></channel></rss>
